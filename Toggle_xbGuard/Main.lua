@@ -1,18 +1,23 @@
-scriptTitle = "Toggle xbGuard (Online / Offline)"
+scriptTitle = "Toggle xbGuard / Stealth Servers"
 scriptAuthor = "Tupapa2712"
 scriptVersion = 2
-scriptDescription = "Enables or disables xbGuard.xex in Hdd1:\\launch.ini with automatic liveblock handling while preserving all other plugins."
+scriptDescription = "Finds any stealth server plugin (plugin1..plugin5) in Hdd1:\\launch.ini, disables it (Offline) and restores exactly the same slot later. All other plugins are preserved."
 scriptPermissions = { "filesystem" }
 
--- Path configuration (edit if your files are in a different folder or slot)
-local INI_PATH    = "Hdd1:\\launch.ini"
-local TARGET_SLOT = "plugin2"
-local XBGUARD_VAL = "Hdd:\\Servidores\\xbGuard.xex"
+-- Path configuration
+local INI_PATH      = "Hdd1:\\launch.ini"
+local STATE_PATH    = "Hdd1:\\toggle_stealth_state.ini"   -- remembers the slots we disabled
+local BACKUP_PATH   = "Hdd1:\\launch.ini.bak"             -- first backup only, never overwritten
+local DEFAULT_SERVER = "Hdd:\\Servidores\\xbGuard.xex"    -- fallback if there is no saved state
 
--- Automatically adjusts [Settings] network flags:
---   xbGuard ON  -> liveblock=false, livestrong=false, fakelive=false, sockpatch=true
---   xbGuard OFF -> liveblock=true,  livestrong=false, fakelive=false
+-- Network flags applied under [Settings]:
+--   servers ON  (Online)  -> liveblock=false, livestrong=false, fakelive=false, sockpatch=true
+--   servers OFF (Offline) -> liveblock=true,  livestrong=false, fakelive=false
 local MANAGE_NETWORK_SETTINGS = true
+
+-- Any plugin value containing one of these words is treated as a stealth server.
+local SERVER_KEYS = { "xbguard", "proto", "infinity", "xbonline", "honline",
+                      "ninja", "xbls", "stealth", "cipher", "xbnetwork", "tethered" }
 
 local function splitLines(text)
     local lines = {}
@@ -38,91 +43,193 @@ local function joinLines(lines)
     return table.concat(out)
 end
 
+local function trim(s)
+    return (s or ""):match("^%s*(.-)%s*$")
+end
+
 local function toAuroraPath(dashlaunchPath)
     return (dashlaunchPath:gsub("^[hH][dD][dD]:\\", "Hdd1:\\", 1))
 end
 
-local function isXbGuard(val)
-    return (val or ""):lower():find("xbguard.xex", 1, true) ~= nil
+local function isServerValue(val)
+    local v = (val or ""):lower()
+    if v == "" then return false end
+    for _, key in ipairs(SERVER_KEYS) do
+        if v:find(key, 1, true) then return true end
+    end
+    return false
 end
 
-local function detectStatus(lines)
+local function parseSlot(trimmedLine)
+    local key, num, val = trimmedLine:match("^([Pp][Ll][Uu][Gg][Ii][Nn]([1-5]))%s*=%s*(.-)%s*$")
+    if not key then return nil end
+    return key:lower(), tonumber(num), trim(val)
+end
+
+-- Returns a list with every active stealth plugin: { index, slot, value }
+local function findActiveServers(lines)
+    local found = {}
+    local section = ""
+    for i, item in ipairs(lines) do
+        local t = trim(item.text)
+        local sec = t:match("^%[([^%]]+)%]$")
+        if sec then
+            section = sec:lower()
+        elseif section == "plugins" and t ~= "" and t:sub(1, 1) ~= ";" and t:sub(1, 1) ~= "#" then
+            local slot, num, val = parseSlot(t)
+            if slot and isServerValue(val) then
+                table.insert(found, { index = i, slot = slot, value = val })
+            end
+        end
+    end
+    return found
+end
+
+local function statusText(active)
+    if #active == 0 then
+        return "Stealth servers: DISABLED (Offline)"
+    end
+    local parts = {}
+    for _, s in ipairs(active) do
+        table.insert(parts, s.slot .. " = " .. s.value)
+    end
+    return "Stealth servers: ENABLED\n  " .. table.concat(parts, "\n  ")
+end
+
+local function saveState(active)
+    local out = { "[StealthState]", "version = 2" }
+    for _, s in ipairs(active) do
+        table.insert(out, s.slot .. " = " .. s.value)
+    end
+    return FileSystem.WriteFile(STATE_PATH, table.concat(out, "\r\n") .. "\r\n") ~= false
+end
+
+-- Reads the remembered slots.  Returns a list { slot, value }.
+local function loadState()
+    local saved = {}
+    if not FileSystem.FileExists(STATE_PATH) then return saved end
+    local content = FileSystem.ReadFile(STATE_PATH)
+    if not content then return saved end
+    local section = ""
+    for _, item in ipairs(splitLines(content)) do
+        local t = trim(item.text)
+        local sec = t:match("^%[([^%]]+)%]$")
+        if sec then
+            section = sec:lower()
+        elseif section == "stealthstate" and t ~= "" and t:sub(1, 1) ~= ";" and t:sub(1, 1) ~= "#" then
+            local slot, num, val = parseSlot(t)
+            if slot and val and val ~= "" then
+                table.insert(saved, { slot = slot, value = val })
+            end
+        end
+    end
+    return saved
+end
+
+local function updateNetworkSettings(lines, map)
+    if not MANAGE_NETWORK_SETTINGS or not map then return end
     local section = ""
     for _, item in ipairs(lines) do
-        local trimmed = item.text:match("^%s*(.-)%s*$")
-        local sec = trimmed:match("^%[([^%]]+)%]$")
+        local t = trim(item.text)
+        local sec = t:match("^%[([^%]]+)%]$")
         if sec then
             section = sec:lower()
-        elseif section == "plugins" and trimmed ~= "" and trimmed:sub(1, 1) ~= ";" and trimmed:sub(1, 1) ~= "#" then
-            local key, val = trimmed:match("^([pP][lL][uU][gG][iI][nN][1-5])%s*=%s*(.-)%s*$")
-            if key and isXbGuard(val) then
-                return true, "xbGuard ENABLED (" .. key:lower() .. ")"
+        elseif section == "settings" and t ~= "" and t:sub(1, 1) ~= ";" and t:sub(1, 1) ~= "#" then
+            local key = t:match("^([%a_]+)%s*=")
+            if key then
+                local k = key:lower()
+                if map[k] ~= nil then
+                    item.text = k .. " = " .. map[k]
+                end
             end
         end
     end
-    return false, "xbGuard DISABLED (Offline / Original Xbox Mode)"
 end
 
-local function applyMode(lines, enableXbGuard, settingsMap)
-    local section = ""
-    local targetLineIndex = nil
-    local targetCurrentVal = ""
+-- Compatibilidad con el marcador de la v3 interna: ;TOGGLE_XBGUARD_SLOT=pluginN
+local function markerSlot(lines)
+    for _, item in ipairs(lines) do
+        local t = trim(item.text)
+        local s = t:match("^;TOGGLE_XBGUARD_SLOT=([Pp][Ll][Uu][Gg][Ii][Nn][1-5])$")
+        if s then return s:lower() end
+    end
+    return nil
+end
 
-    -- 1. Scan [Plugins]: clear any existing xbGuard.xex entry
-    --    without touching any other user plugin.
+local function findLineBySlot(lines, slot)
+    local section = ""
     for i, item in ipairs(lines) do
-        local trimmed = item.text:match("^%s*(.-)%s*$")
-        local sec = trimmed:match("^%[([^%]]+)%]$")
+        local t = trim(item.text)
+        local sec = t:match("^%[([^%]]+)%]$")
         if sec then
             section = sec:lower()
-        elseif section == "plugins" and trimmed ~= "" and trimmed:sub(1, 1) ~= ";" and trimmed:sub(1, 1) ~= "#" then
-            local key, val = trimmed:match("^([pP][lL][uU][gG][iI][nN][1-5])%s*=%s*(.-)%s*$")
-            if key then
-                local keyLower = key:lower()
-                if isXbGuard(val) then
-                    item.text = keyLower .. " ="
-                    val = ""
-                end
-                if keyLower == TARGET_SLOT:lower() then
-                    targetLineIndex = i
-                    targetCurrentVal = val
-                end
-            end
+        elseif section == "plugins" and t ~= "" and t:sub(1, 1) ~= ";" and t:sub(1, 1) ~= "#" then
+            local s, num, val = parseSlot(t)
+            if s == slot then return i, val end
         end
     end
+    return nil, nil
+end
 
-    -- 2. If enabling xbGuard, validate the target slot
-    if enableXbGuard then
-        if not targetLineIndex then
-            return false, "Could not find " .. TARGET_SLOT .. " under [Plugins] in " .. INI_PATH
-        end
-        if targetCurrentVal ~= "" then
-            return false, TARGET_SLOT .. " is already occupied by another plugin:\n" .. targetCurrentVal ..
-                "\n\nFree that slot or change TARGET_SLOT in Main.lua."
-        end
-        lines[targetLineIndex].text = TARGET_SLOT:lower() .. " = " .. XBGUARD_VAL
+-- Disable every active server: remember its slot, then leave the slot empty.
+local function disableServers(lines, active)
+    if not saveState(active) then
+        return false, "Could not write " .. STATE_PATH
     end
+    for _, s in ipairs(active) do
+        lines[s.index].text = s.slot .. " ="
+    end
+    updateNetworkSettings(lines, {
+        liveblock  = "true",
+        livestrong = "false",
+        fakelive   = "false",
+    })
+    return true, nil
+end
 
-    -- 3. Update network flags under [Settings]
-    if MANAGE_NETWORK_SETTINGS and settingsMap then
-        section = ""
-        for _, item in ipairs(lines) do
-            local trimmed = item.text:match("^%s*(.-)%s*$")
-            local sec = trimmed:match("^%[([^%]]+)%]$")
-            if sec then
-                section = sec:lower()
-            elseif section == "settings" and trimmed ~= "" and trimmed:sub(1, 1) ~= ";" and trimmed:sub(1, 1) ~= "#" then
-                local key = trimmed:match("^([%a_]+)%s*=")
-                if key then
-                    local keyLower = key:lower()
-                    if settingsMap[keyLower] ~= nil then
-                        item.text = keyLower .. " = " .. settingsMap[keyLower]
-                    end
+-- Restore the remembered slots, or use DEFAULT_SERVER in the first free slot.
+local function enableServers(lines)
+    local saved = loadState()
+    if #saved == 0 then
+        -- Primero el marcador de la v3 interna; si no, el primer slot libre.
+        local freeSlot = markerSlot(lines)
+        if not freeSlot then
+            for n = 1, 5 do
+                local slot = "plugin" .. n
+                local idx, val = findLineBySlot(lines, slot)
+                if idx and (val == nil or val == "") then
+                    freeSlot = slot
+                    break
                 end
             end
         end
+        if not freeSlot then
+            return false, "No free plugin slot (plugin1..plugin5) to enable the server."
+        end
+        if not FileSystem.FileExists(toAuroraPath(DEFAULT_SERVER)) then
+            return false, "Could not find:\n" .. toAuroraPath(DEFAULT_SERVER) ..
+                "\n\nDisable the server once with this script or set DEFAULT_SERVER in Main.lua."
+        end
+        saved = { { slot = freeSlot, value = DEFAULT_SERVER } }
     end
 
+    for _, s in ipairs(saved) do
+        local idx, val = findLineBySlot(lines, s.slot)
+        if not idx then
+            return false, "Could not find " .. s.slot .. " under [Plugins]."
+        end
+        if val ~= nil and val ~= "" and not isServerValue(val) then
+            return false, s.slot .. " is now used by another plugin:\n" .. val
+        end
+        lines[idx].text = s.slot .. " = " .. s.value
+    end
+
+    updateNetworkSettings(lines, {
+        liveblock  = "false",
+        livestrong = "false",
+        fakelive   = "false",
+        sockpatch  = "true",
+    })
     return true, nil
 end
 
@@ -139,65 +246,58 @@ function main()
     end
 
     local lines = splitLines(content)
-    local _, currentStatus = detectStatus(lines)
+    local active = findActiveServers(lines)
+    local isEnabled = (#active > 0)
 
-    local promptMsg =
-        "Current status:\n" .. currentStatus .. "\n\n" ..
-        "Choose an option for " .. TARGET_SLOT .. " (press B to cancel):"
+    local promptMsg = "Current status:\n" .. statusText(active) .. "\n\n"
+    if isEnabled then
+        promptMsg = promptMsg .. "Disable ALL detected stealth servers? Their slot and path are saved so you can enable them again later. Your other plugins are not touched."
+    else
+        promptMsg = promptMsg .. "Enable the saved stealth servers again in their original slots?"
+    end
 
     local choice = Script.ShowMessageBox(
-        "Toggle xbGuard",
+        "Toggle Stealth Servers",
         promptMsg,
-        "Enable xbGuard",
-        "Disable (Offline)"
+        isEnabled and "Disable (Offline)" or "Enable (Online)",
+        "Cancel"
     )
 
-    if not choice or choice.Canceled then
+    if not choice or choice.Canceled or choice.Button ~= 1 then
         return
     end
 
-    local enableXbGuard, settingsMap, statusMsg
+    -- First run: keep one untouched copy of launch.ini.
+    if not FileSystem.FileExists(BACKUP_PATH) then
+        FileSystem.WriteFile(BACKUP_PATH, content)
+    end
 
-    if choice.Button == 1 then
-        local auroraXex = toAuroraPath(XBGUARD_VAL)
-        if not FileSystem.FileExists(auroraXex) then
-            Script.ShowMessageBox("File Not Found", "Could not find:\n" .. auroraXex .. "\n\nCheck XBGUARD_VAL at the top of Main.lua.", "OK")
-            return
+    local ok, errMsg
+    local statusMsg
+    if isEnabled then
+        ok, errMsg = disableServers(lines, active)
+        local savedList = {}
+        for _, s in ipairs(active) do
+            table.insert(savedList, "  " .. s.slot .. " = " .. s.value)
         end
-        enableXbGuard = true
-        settingsMap = {
-            liveblock  = "false",
-            livestrong = "false",
-            fakelive   = "false",
-            sockpatch  = "true",
-        }
-        statusMsg = "xbGuard ENABLED in " .. TARGET_SLOT .. " (Online / Xbox Live Mode).\n\nYour console will reboot to apply changes."
-    elseif choice.Button == 2 then
-        enableXbGuard = false
-        settingsMap = {
-            liveblock  = "true",
-            livestrong = "false",
-            fakelive   = "false",
-        }
-        statusMsg = "xbGuard DISABLED (Offline / Original Xbox Mode).\nliveblock = true (Aurora cover downloads stay active).\n\nYour console will reboot to apply changes."
+        statusMsg = "Stealth servers DISABLED (Offline).\n\nSaved for later:\n" .. table.concat(savedList, "\n") ..
+                    "\n\nliveblock = true (Aurora cover downloads stay active).\n\nYour console will reboot to apply changes."
     else
+        ok, errMsg = enableServers(lines)
+        statusMsg = "Stealth servers ENABLED (Online).\n\nliveblock = false, sockpatch = true.\n\nYour console will reboot to apply changes."
+    end
+
+    if not ok then
+        Script.ShowMessageBox("Error", errMsg or "Could not update launch.ini", "OK")
         return
     end
 
-    local okApply, errMsg = applyMode(lines, enableXbGuard, settingsMap)
-    if not okApply then
-        Script.ShowMessageBox("Error", errMsg, "OK")
-        return
-    end
-
-    local newContent = joinLines(lines)
-    local okWrite = FileSystem.WriteFile(INI_PATH, newContent)
-    if okWrite == false then
+    if FileSystem.WriteFile(INI_PATH, joinLines(lines)) == false then
         Script.ShowMessageBox("Error", "Could not save " .. INI_PATH, "OK")
         return
     end
 
-    local ret = Script.ShowMessageBox("Toggle xbGuard", statusMsg, "Reboot now", "Later")
+    local ret = Script.ShowMessageBox("Toggle Stealth Servers", statusMsg, "Reboot now", "Later")
     if ret and not ret.Canceled and ret.Button == 1 then
         if Aurora.Reboot then
             Aurora.Reboot()

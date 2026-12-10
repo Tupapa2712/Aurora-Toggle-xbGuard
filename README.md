@@ -1,22 +1,28 @@
-# Aurora Toggle xbGuard
+# Aurora Toggle xbGuard v2
 
-If you play Original Xbox games on your RGH Xbox 360 and use **xbGuard**, disabling it in DashLaunch every single time gets tedious fast—especially because **xbGuard has compatibility issues with Original Xbox games**.
+If you play Original Xbox games on your RGH Xbox 360 and use **xbGuard** (or another stealth server), disabling it in DashLaunch every single time gets tedious fast — especially because stealth plugins have compatibility issues with Original Xbox games and with the 240p kernel patches.
 
-This ready-to-use **Aurora Dashboard Utility Script** lets you toggle `xbGuard.xex` **ON** or **OFF (Offline)** in your `Hdd1:\launch.ini` (`plugin2` slot), automatically adjusts `liveblock` in `[Settings]`, preserves all your other plugins, and prompts you to reboot right from Aurora.
+This ready-to-use **Aurora Dashboard Utility Script** finds the stealth server in **any** plugin slot (`plugin1`…`plugin5`) of `Hdd1:\launch.ini`, disables it cleanly, and restores **exactly the same slot and path** when you want it back. It preserves every other plugin and prompts you to reboot right from Aurora.
 
 ## Key Features
-- **Simple 2-Mode Toggle:** Choose **Enable xbGuard** (Online / Xbox Live) or **Disable (Offline)** directly from Aurora (press **B** to cancel).
-- **Automatic `liveblock` Protection:**
-  | Mode | `plugin2` | `liveblock` | `livestrong` | `fakelive` | `sockpatch` |
+- **Automatic slot detection (v2):** no `TARGET_SLOT` to edit. The script scans `[Plugins]` and recognises `xbGuard`, `Cipher`, `HOnline`, `xbNetwork`, `Tethered`, `proto`, `infinity`, `xbonline`, `ninja`, `xbls` and any plugin whose path contains `stealth`.
+- **Remembers what it disabled:** the original slot and path are stored in `Hdd1:\toggle_stealth_state.ini`, so **Enable** puts the server back in the same slot.
+- **Multiple servers supported:** if more than one stealth plugin is active, all of them are disabled and restored.
+- **Preserves all other plugins:** only the detected server lines are touched; `plugin1`…`plugin5` used by anything else stay exactly as they were.
+- **Automatic network flags:**
+
+  | Mode | Server slots | `liveblock` | `livestrong` | `fakelive` | `sockpatch` |
   |---|---|---|---|---|---|
-  | **xbGuard ON (Online)** | `Hdd:\Servidores\xbGuard.xex` | `false` | `false` | `false` | `true` |
-  | **xbGuard OFF (Offline)** | *(empty)* | `true` | `false` | `false` | *(unchanged)* |
-  *(Keeping `livestrong = false` in Offline mode blocks Xbox Live traffic while letting Aurora continue downloading cover art and homebrew updates).*
-- **Preserves All Other Plugins:** Safely edits only `[Plugins]` / `[Settings]` line-by-line (ignoring comments) without touching `plugin1`, `plugin3`, `plugin4`, or `plugin5`.
-- **Slot Safety & File Check:** Verifies that `xbGuard.xex` exists on HDD and refuses to overwrite `plugin2` if another unrelated plugin is already using it.
+  | **Servers ON (Online)** | restored | `false` | `false` | `false` | `true` |
+  | **Servers OFF (Offline)** | empty | `true` | `false` | `false` | *(unchanged)* |
+
+  Keeping `livestrong = false` in Offline mode blocks Xbox Live traffic while letting Aurora continue downloading cover art and homebrew updates.
+- **Safety:** the first run writes an untouched copy to `Hdd1:\launch.ini.bak` (never overwritten). If a remembered slot is now used by a different plugin, the script refuses to overwrite it and tells you which one.
+- **Fallback for a fresh install:** if there is no saved state, **Enable** uses `DEFAULT_SERVER` (default `Hdd:\Servidores\xbGuard.xex`) in the first free slot, after checking that the file exists.
 
 ## Prerequisites
-By default, this script expects `xbGuard.xex` at `Hdd:\Servidores\xbGuard.xex` and manages the `plugin2` slot. If your path or slot is different, edit `TARGET_SLOT` or `XBGUARD_VAL` at the top of `Main.lua`.
+- `launch.ini` at `Hdd1:\launch.ini` with a `[Plugins]` section.
+- At least one stealth server installed. The default fallback path is `Hdd:\Servidores\xbGuard.xex`; if yours is different, either disable it once with this script (so the slot is saved) or edit `DEFAULT_SERVER` at the top of `Main.lua`.
 
 ## Installation Instructions
 1. Download and extract the `Toggle_xbGuard` folder (containing `Main.lua`) from [**Releases**](https://github.com/Tupapa2712/Aurora-Toggle-xbGuard/releases/latest).
@@ -24,13 +30,20 @@ By default, this script expects `xbGuard.xex` at `Hdd:\Servidores\xbGuard.xex` a
    `Hdd1:\Aurora\User\Scripts\Utility\`
 3. Run the script:
    - Inside Aurora, press the **Back** button on your controller.
-   - Go to **Scripts** → **Toggle xbGuard (Online / Offline)**.
-   - Choose **Enable xbGuard** or **Disable (Offline)**, then select **Reboot now**.
+   - Go to **Scripts** → **Toggle Stealth Servers (Online / Offline)**.
+   - Choose **Disable (Offline)** or **Enable (Online)**, then select **Reboot now**.
+
+## Files It Writes
+| File | Purpose |
+|---|---|
+| `Hdd1:\toggle_stealth_state.ini` | Slots and paths that were disabled, used to restore them. |
+| `Hdd1:\launch.ini.bak` | Untouched first backup of `launch.ini`. Never overwritten. |
 
 ## Issues & Troubleshooting
-- **Could not find/read `Hdd1:\launch.ini`:** Make sure `launch.ini` is in the root of your internal HDD (`Hdd1:\launch.ini`) and that `Main.lua` keeps `scriptPermissions = { "filesystem" }`.
-- **File not found error:** Confirm that `xbGuard.xex` exists at the path configured in `XBGUARD_VAL`.
-- **Target slot already occupied:** Free `plugin2` in DashLaunch or change `TARGET_SLOT` in `Main.lua` to an empty slot.
-- **Found a bug or need help?** Open an issue in the [**Issues**](https://github.com/Tupapa2712/Aurora-Toggle-xbGuard/issues) tab with your Aurora version and `[Plugins]` section from `launch.ini`.
+- **Could not find/read `Hdd1:\launch.ini`:** make sure the file is in the root of the internal HDD and that `Main.lua` keeps `scriptPermissions = { "filesystem" }`.
+- **No free plugin slot:** free one of `plugin1`…`plugin5` in DashLaunch, or disable the server once so its slot is saved.
+- **A saved slot is now used by another plugin:** the script will not overwrite it. Move the other plugin to a different slot and run it again.
+- **Server file not found:** check `DEFAULT_SERVER` or the saved path in `Hdd1:\toggle_stealth_state.ini`.
+- **Found a bug or need help?** Open an issue in the [**Issues**](https://github.com/Tupapa2712/Aurora-Toggle-xbGuard/issues) tab with your Aurora version and the `[Plugins]` section of `launch.ini`.
 
-*(Note: This script and guide were created with the assistance of Google's Gemini AI).*
+*(Note: This script and guide were created with the assistance of DeepSeek.)*
