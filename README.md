@@ -27,10 +27,11 @@ This ready-to-use **Aurora Dashboard Utility Script** finds the stealth server i
 ## Installation Instructions
 1. Download and extract the `Toggle_xbGuard` folder (containing `Main.lua`) from [**Releases**](https://github.com/Tupapa2712/Aurora-Toggle-xbGuard/releases/latest).
 2. Copy the folder via FTP or Aurora's File Manager to:
-   `Hdd1:\Aurora\User\Scripts\Utility\`
+   `Hdd1:\Aurora\Scripts\Toggle_xbGuard\`
+   (some Aurora builds use `Hdd1:\Aurora\User\Scripts\Utility\`; either location works).
 3. Run the script:
    - Inside Aurora, press the **Back** button on your controller.
-   - Go to **Scripts** → **Toggle Stealth Servers (Online / Offline)**.
+   - Go to **Scripts** → **Toggle xbGuard / Stealth Servers**.
    - Choose **Disable (Offline)** or **Enable (Online)**, then select **Reboot now**.
 
 ## Files It Writes
