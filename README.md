@@ -1,8 +1,13 @@
-# Aurora Toggle xbGuard v2
+# Aurora Toggle xbGuard v3.0
 
 If you play Original Xbox games on your RGH Xbox 360 and use **xbGuard** (or another stealth server), disabling it in DashLaunch every single time gets tedious fast — especially because stealth plugins have compatibility issues with Original Xbox games and with the 240p kernel patches.
 
 This ready-to-use **Aurora Dashboard Utility Script** finds the stealth server in **any** plugin slot (`plugin1`…`plugin5`) of `Hdd1:\launch.ini`, disables it cleanly, and restores **exactly the same slot and path** when you want it back. It preserves every other plugin and prompts you to reboot right from Aurora.
+
+## What's new in v3.0
+- **Version number aligned with 240p Dream 3.x**, so both downloads match: `240p Dream v3.x` + `Toggle xbGuard v3.0`.
+- **Plain-language `README.txt`** included in the ZIP, next to this guide, for anyone who just wants to install it and play.
+- **Same proven engine as 2.0:** automatic slot detection, saved state, multiple stealth servers, automatic network flags and the safety checks below. If you already use 2.0, nothing changes in how it works; you can simply update the folder.
 
 ## Key Features
 - **Automatic slot detection (v2):** no `TARGET_SLOT` to edit. The script scans `[Plugins]` and recognises `xbGuard`, `Cipher`, `HOnline`, `xbNetwork`, `Tethered`, `proto`, `infinity`, `xbonline`, `ninja`, `xbls` and any plugin whose path contains `stealth`.

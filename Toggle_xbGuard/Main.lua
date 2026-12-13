@@ -1,6 +1,6 @@
 scriptTitle = "Toggle xbGuard / Stealth Servers"
 scriptAuthor = "Tupapa2712"
-scriptVersion = 2
+scriptVersion = 3
 scriptDescription = "Finds any stealth server plugin (plugin1..plugin5) in Hdd1:\\launch.ini, disables it (Offline) and restores exactly the same slot later. All other plugins are preserved."
 scriptPermissions = { "filesystem" }
 
