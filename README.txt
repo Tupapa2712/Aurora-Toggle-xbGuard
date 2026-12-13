@@ -1,13 +1,14 @@
 ================================================================================
  AURORA TOGGLE XBGUARD / STEALTH SERVERS  v3.0
- Companion script for 240p Dream v3.x
+ Standalone Aurora script for stealth servers. Works with or without 240p Dream.
  By Tupapa2712 - Made with the assistance of DeepSeek
 ================================================================================
 
 WHAT IT DOES
 ------------
-240p Dream needs the stealth server OFF to change the video mode of a game.
-This Aurora script does it for you, without opening DashLaunch:
+Turns your stealth server OFF and back ON from Aurora, without opening
+DashLaunch. It is a tool on its own: it does not need any other program, and
+nothing else needs it.
 
 - Finds the stealth server plugin in ANY slot (plugin1 ... plugin5).
 - Disables it before you play (Offline).
@@ -20,6 +21,13 @@ This Aurora script does it for you, without opening DashLaunch:
 It recognises xbGuard, Cipher, HOnline, xbNetwork, Tethered.Live, proto,
 infinity, xbonline, ninja, xbls and any plugin path containing "stealth".
 
+240p DREAM
+----------
+240p Dream needs the stealth server OFF to change the video mode of a game, so
+both tools go well together and 240p Dream recommends this script. But they are
+independent: this script works on its own (it is also useful for Original Xbox
+games), and 240p Dream works without it if you disable the server by hand.
+
 INSTALL
 -------
 1. Copy the folder Toggle_xbGuard to:
@@ -31,7 +39,8 @@ INSTALL
 USAGE
 -----
 - The script shows the current state and offers Online / Offline.
-- Choose Offline before opening 240p Dream.
+- Choose Offline whenever you need the server off (for example, before opening
+  240p Dream or an Original Xbox game).
 - Choose Online to restore the server when you play Xbox 360 games.
 - Reboot or relaunch Aurora after changing it, so launch.ini is read again.
 
@@ -39,8 +48,8 @@ NOTES
 -----
 - The script only edits launch.ini. It does not delete servers or plugins.
 - If you use several stealth servers, it disables and restores each one.
-- With stealth ON, 240p Dream shows "Stealth Server: ON" in red and 240p
-  cannot be enabled. Turn it OFF first.
+- If you also use 240p Dream: with stealth ON it shows "Stealth Server: ON" in
+  red and 240p cannot be enabled. Turn it OFF first.
 
 Latest version:
     https://github.com/Tupapa2712/Aurora-Toggle-xbGuard
