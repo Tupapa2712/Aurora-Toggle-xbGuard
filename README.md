@@ -4,7 +4,7 @@ If you play Original Xbox games on your RGH Xbox 360 and use **xbGuard** (or ano
 
 This ready-to-use **Aurora Dashboard Utility Script** finds the stealth server in **any** plugin slot (`plugin1`…`plugin5`) of `Hdd1:\launch.ini`, disables it cleanly, and restores **exactly the same slot and path** when you want it back. It preserves every other plugin and prompts you to reboot right from Aurora.
 
-**It is a standalone tool.** It does not need any other program and nothing else needs it. It is recommended together with [240p Dream](https://github.com/Tupapa2712/xbox360-240p-plugin) because 240p Dream needs the stealth server off to change a game's video mode, but the two are independent: this script works on its own (it is also useful for Original Xbox games), and 240p Dream works without it if you disable the server by hand.
+**It is a standalone tool.** It does not need any other program and nothing else needs it. It is recommended together with [240p Dream](https://github.com/Tupapa2712/xbox360-240p-plugin) because 240p Dream needs the stealth server off to change a game's video mode — in fact, v3 ships inside the 240p Dream ZIP (`Toggle_xbGuard` folder) as its companion script. The two are independent: this script works on its own (it is also useful for Original Xbox games), and 240p Dream works without it if you disable the server by hand.
 
 ## What's new in v3.0
 - **Independence made clear:** v3.0 is a standalone script. 240p Dream suggests it, but neither tool depends on the other.
